@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PULX Hunter</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.2/papaparse.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web/dist/ort.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jstat@1.9.6/dist/jstat.min.js"></script>
+    <script src="model.js"></script>
+    <style>
+        :root {
+            --primary: #2563eb;
+            --primary-hover: #1d4ed8;
+            --bg: #f8fafc;
+            --surface: #ffffff;
+            --border: #e2e8f0;
+            --text-main: #1e293b;
+            --text-muted: #64748b;
+        }
+
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; 
+            background-color: var(--bg);
+            background-image: radial-gradient(#cbd5e1 1px, transparent 1px);
+            background-size: 24px 24px;
+            
+            color: var(--text-main);
+            padding: 30px; 
+            max-width: 1400px; 
+            margin: 0 auto; 
+            line-height: 1.5;
+            min-height: 100vh;
+        }
+
+        .card {
+            background: var(--surface);
+            border-radius: 8px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            padding: 24px;
+            margin-bottom: 20px;
+        }
+
+        h2 { margin-top: 0; color: #0f172a; }
+        
+        .info-box {
+            background-color: #eff6ff;
+            border-left: 4px solid var(--primary);
+            padding: 12px 16px;
+            margin-bottom: 20px;
+            font-size: 14px;
+            color: #1e3a8a;
+            border-radius: 0 4px 4px 0;
+        }
+
+        .info-box strong { color: #1e40af; display: block; margin-bottom: 4px; }
+
+        .citation-box {
+            background-color: #f8fafc;
+            border: 1px solid var(--border);
+            padding: 16px;
+            margin-bottom: 20px;
+            font-size: 13px;
+            color: var(--text-muted);
+            border-radius: 6px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .citation-box a {
+            color: var(--primary);
+            text-decoration: none;
+            font-weight: 500;
+            margin-left: 4px;
+        }
+
+        .citation-box a:hover {
+            text-decoration: underline;
+        }
+        
+        .bibtex-pre {
+            background: #e2e8f0;
+            padding: 12px;
+            border-radius: 4px;
+            overflow-x: auto;
+            font-family: 'Menlo', 'Monaco', 'Courier New', monospace;
+            font-size: 12px;
+            color: #334155;
+            margin: 8px 0 0 0;
+            border: 1px solid #cbd5e1;
+        }
+        
+        details summary {
+            cursor: pointer;
+            font-weight: 600;
+            color: var(--primary);
+            user-select: none;
+        }
+
+        textarea { 
+            width: 100%; 
+            height: 160px; 
+            font-family: 'Menlo', 'Monaco', 'Courier New', monospace; 
+            font-size: 13px;
+            padding: 12px; 
+            box-sizing: border-box; 
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            resize: vertical;
+        }
+
+        textarea:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+        }
+
+        .controls { 
+            margin: 20px 0; 
+            display: flex; 
+            align-items: center; 
+            flex-wrap: wrap;
+            gap: 16px; 
+        }
+
+        button { 
+            padding: 10px 24px; 
+            background: var(--primary); 
+            color: white; 
+            border: none; 
+            cursor: pointer; 
+            font-size: 14px; 
+            font-weight: 500;
+            border-radius: 6px; 
+            transition: background 0.2s;
+        }
+
+        button:hover { background: var(--primary-hover); }
+        button:disabled { background: #94a3b8; cursor: not-allowed; }
+
+        .secondary-btn {
+            background: #f1f5f9;
+            color: #475569;
+            border: 1px solid #cbd5e1;
+        }
+        .secondary-btn:hover { background: #e2e8f0; color: #1e293b; }
+
+        label.toggle-label { 
+            font-size: 14px; 
+            cursor: pointer; 
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            user-select: none;
+        }
+
+        #status {
+            font-size: 14px;
+            color: var(--text-muted);
+            margin-bottom: 10px;
+            font-weight: 500;
+            white-space: pre-wrap;
+        }
+
+        .table-container { 
+            overflow-x: auto; 
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            max-height: 600px;
+        }
+
+        table { 
+            width: 100%; 
+            border-collapse: collapse; 
+            font-size: 13px; 
+            white-space: nowrap; 
+            background: var(--surface);
+        }
+
+        th, td { 
+            border-bottom: 1px solid var(--border); 
+            padding: 12px 16px; 
+            text-align: left; 
+        }
+
+        th { 
+            background-color: #f8fafc; 
+            font-weight: 600;
+            color: #475569;
+            position: sticky;
+            top: 0;
+            cursor: pointer;
+            transition: background 0.2s;
+            z-index: 2;
+        }
+
+        th:hover { background-color: #f1f5f9; }
+        
+        th.sort-asc::after { content: " ▲"; font-size: 10px; }
+        th.sort-desc::after { content: " ▼"; font-size: 10px; }
+
+        tr:last-child td { border-bottom: none; }
+        
+        tr:hover td:not(.sticky-col) { background-color: #f8fafc; }
+
+        .badge-candidate {
+            background-color: #dcfce7;
+            color: #166534;
+            padding: 4px 8px;
+            border-radius: 12px;
+            font-weight: 500;
+            font-size: 12px;
+        }
+
+        .badge-not {
+            background-color: #fee2e2;
+            color: #991b1b;
+            padding: 4px 8px;
+            border-radius: 12px;
+            font-weight: 500;
+            font-size: 12px;
+        }
+
+        .sticky-divider {
+            border-right: 2px solid #cbd5e1 !important;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="card">
+        <h2>PULX Hunter</h2>
+        
+        <div class="citation-box">
+            <div>
+                <strong>Citation:</strong> If you use this tool in your research, please cite our paper: 
+                <a href="https://www.aanda.org/articles/aa/abs/2025/09/aa53739-25/aa53739-25.html" target="_blank" rel="noopener noreferrer">A&A 2025</a>.
+            </div>
+            <details>
+                <summary>Show BibTeX</summary>
+                <pre class="bibtex-pre">
+@article{pinciroli2025hunt,
+    author = {{Pinciroli Vago, N. O.} and {Amato, R.} and {Imbrogno, M.} and {Israel, G. L.} and {Belfiore, A.} and {Kovlakas, K.} and {Fraternali, P.} and {Pasquato, M.}},
+    title = {The hunt for new pulsating ultraluminous X-ray sources: A clustering approach},
+    DOI= "10.1051/0004-6361/202553739",
+    url= "https://doi.org/10.1051/0004-6361/202553739",
+    journal = {A\&A},
+    year = 2025,
+    volume = 701,
+    pages = "A96",
+}</pre>
+            </details>
+        </div>
+
+        <div class="info-box">
+            <strong>Compulsory ID columns (3):</strong> 4XMMSRCID, 4XMMName, OBS_ID<br>
+            <strong>Required feature columns (11):</strong> Fpeak4XMM, EP_1_FLUX, EP_2_FLUX, EP_3_FLUX, EP_4_FLUX, EP_5_FLUX, EP_8_FLUX, EP_9_FLUX, VAR_FLAG, HRSoft, HRHard
+        </div>
+
+        <p style="margin-top: 0;">Paste your CSV or TSV data below:</p>
+        <textarea id="csvInput" placeholder="Paste dataset here..."></textarea>
+        
+        <div class="controls">
+            <button id="runBtn" onclick="runInference()">Run Prediction</button>
+            <button id="exportBtn" class="secondary-btn" onclick="exportCSV()" disabled>Export to CSV</button>
+            <label class="toggle-label">
+                <input type="checkbox" id="toggleCols" onchange="renderTable()" checked> 
+                Show only compulsory IDs, predictions, and relevant features
+            </label>
+        </div>
+
+        <div id="status">Ready</div>
+    </div>
+
+    <div class="card" id="resultsCard" style="display: none;">
+        <div class="table-container">
+            <table id="outputTable">
+                <thead></thead>
+                <tbody></tbody>
+            </table>
+        </div>
+    </div>
+
+<script>
+let globalData = [];
+let originalColumns = [];
+let sortCol = null;
+let sortAsc = true;
+
+const id_cols = ['4XMMSRCID', '4XMMName', 'OBS_ID'];
+const rel_cols = ['Fpeak4XMM', 'EP_1_FLUX', 'EP_2_FLUX', 'EP_3_FLUX', 'EP_4_FLUX', 
+                  'EP_5_FLUX', 'EP_8_FLUX', 'EP_9_FLUX', 'VAR_FLAG', 'HRSoft', 'HRHard'];
+const inference_cols = ["log(prob)", "z-score", "Prediction"];
+
+async function runInference() {
+    const csvText = document.getElementById('csvInput').value;
+    const statusEl = document.getElementById('status');
+    const runBtn = document.getElementById('runBtn');
+    
+    if (!csvText.trim()) { alert("Please paste valid CSV/TSV data."); return; }
+
+    statusEl.innerText = "Parsing data and loading model...";
+    runBtn.disabled = true;
+    document.getElementById('resultsCard').style.display = 'none';
+
+    const cleanedText = csvText.trim();
+
+    Papa.parse(cleanedText, {
+        header: true,
+        skipEmptyLines: true,
+        delimiter: "", 
+        transformHeader: function(header) {
+            return header.trim();
+        },
+        complete: async function(results) {
+            try {
+                const data = results.data;
+                
+                originalColumns = Object.keys(data[0]).filter(h => h !== "" && h !== "_parsed_extra");
+
+                const requiredAll = [...id_cols, ...rel_cols];
+                const missingCols = requiredAll.filter(c => !originalColumns.includes(c));
+                
+                if (missingCols.length > 0) {
+                    throw new Error(`Missing compulsory columns:\n${missingCols.join(', ')}`);
+                }
+
+                const seen = new Set();
+                const uniqueData = [];
+                data.forEach(row => {
+                    const rowStr = JSON.stringify(row);
+                    if (!seen.has(rowStr)) { seen.add(rowStr); uniqueData.push(row); }
+                });
+
+                const N = uniqueData.length;
+                const flatInput = new Float64Array(N * rel_cols.length);
+                
+                uniqueData.forEach((row, i) => {
+                    rel_cols.forEach((col, j) => {
+                        let rawVal = row[col];
+                        let val = 0.0;
+
+                        if (rawVal !== undefined && rawVal !== null) {
+                            rawVal = String(rawVal).trim().toLowerCase();
+                            if (rawVal === 'false') val = 0.0;
+                            else if (rawVal === 'true') val = 1.0;
+                            else if (rawVal !== '') val = parseFloat(rawVal);
+                        }
+                        
+                        if (isNaN(val)) val = 0.0;
+                        if (col === 'VAR_FLAG') val = parseInt(val, 10);
+                        
+                        flatInput[i * rel_cols.length + j] = val;
+                    });
+                });
+
+                const binaryString = atob(modelBase64);
+                const bytes = new Uint8Array(binaryString.length);
+                for (let i = 0; i < binaryString.length; i++) {
+                    bytes[i] = binaryString.charCodeAt(i);
+                }
+                const session = await ort.InferenceSession.create(bytes);
+
+                statusEl.innerText = "Running inference natively...";
+                const tensor = new ort.Tensor('float64', flatInput, [N, rel_cols.length]);
+                const inferenceResults = await session.run({ double_input: tensor });
+                
+                const outputName = session.outputNames.find(n => n.includes("probabilities")) || session.outputNames[1];
+                const outputTensor = inferenceResults[outputName];
+                const probsFlat = outputTensor.data; 
+                
+                const dims = outputTensor.dims;
+                const numComponents = (dims && dims.length > 1) ? dims[1] : 2;
+
+                const eps = Number.EPSILON;
+                const threshold = -1.5;
+
+                globalData = uniqueData.map((row, i) => {
+                    let pClass1 = probsFlat[i * numComponents + 1]; 
+                    
+                    pClass1 = 1.0 - pClass1;
+                    
+                    let logProb = Math.log10(pClass1 + eps);
+                    let p_for_z = Math.pow(10, logProb); 
+                    
+                    let zScoreRaw;
+                    if (p_for_z >= 1.0) zScoreRaw = Infinity;
+                    else if (p_for_z <= 0.0) zScoreRaw = -Infinity;
+                    else zScoreRaw = jStat.normal.inv(p_for_z, 0, 1);
+                    
+                    let zScoreFormatted;
+                    if (isNaN(zScoreRaw) || zScoreRaw > 8 || zScoreRaw === Infinity) zScoreFormatted = "> 8.00";
+                    else if (zScoreRaw === -Infinity) zScoreFormatted = "< 8.00";
+                    else zScoreFormatted = zScoreRaw.toFixed(4);
+
+                    let prediction = logProb >= threshold ? "Candidate" : "Not candidate";
+
+                    return {
+                        ...row,
+                        "log(prob)": logProb.toFixed(4),
+                        "z-score": zScoreFormatted,
+                        "Prediction": prediction
+                    };
+                });
+
+                document.getElementById('exportBtn').disabled = false;
+                document.getElementById('resultsCard').style.display = 'block';
+                statusEl.innerText = `Inference complete. Processed ${N} unique rows.`;
+                runBtn.disabled = false;
+
+                sortCol = null;
+                renderTable();
+
+            } catch (err) {
+                console.error(err);
+                statusEl.innerText = "Error: " + err.message;
+                runBtn.disabled = false;
+            }
+        }
+    });
+}
+
+function getActiveHeaders() {
+    const showOnlyRelevant = document.getElementById('toggleCols').checked;
+    
+    const other_cols = originalColumns.filter(c => !id_cols.includes(c) && !rel_cols.includes(c));
+    
+    if (showOnlyRelevant) {
+        return [...id_cols, ...inference_cols, ...rel_cols];
+    } else {
+        return [...id_cols, ...inference_cols, ...rel_cols, ...other_cols];
+    }
+}
+
+function handleSort(col) {
+    if (sortCol === col) {
+        sortAsc = !sortAsc; 
+    } else {
+        sortCol = col;
+        sortAsc = true;     
+    }
+
+    globalData.sort((a, b) => {
+        let valA = a[col];
+        let valB = b[col];
+
+        valA = valA !== undefined ? valA : "";
+        valB = valB !== undefined ? valB : "";
+
+        let numA = parseFloat(valA);
+        let numB = parseFloat(valB);
+
+        if (col === "z-score") {
+            if (valA === "> 8.00") numA = 999;
+            if (valA === "< 8.00") numA = -999;
+            if (valB === "> 8.00") numB = 999;
+            if (valB === "< 8.00") numB = -999;
+        }
+
+        if (!isNaN(numA) && !isNaN(numB) && valA !== "" && valB !== "") {
+            return sortAsc ? numA - numB : numB - numA;
+        }
+
+        let strA = String(valA).toLowerCase();
+        let strB = String(valB).toLowerCase();
+        
+        if (strA < strB) return sortAsc ? -1 : 1;
+        if (strA > strB) return sortAsc ? 1 : -1;
+        return 0;
+    });
+
+    renderTable();
+}
+
+function applyStickyColumns() {
+    const thead = document.querySelector('#outputTable thead');
+    const tbody = document.querySelector('#outputTable tbody');
+    const ths = thead.querySelectorAll('th');
+    const rows = tbody.querySelectorAll('tr');
+    
+    let leftOffset = 0;
+    
+    for (let i = 0; i < 3; i++) {
+        if (!ths[i]) continue;
+        
+        ths[i].style.position = 'sticky';
+        ths[i].style.left = leftOffset + 'px';
+        ths[i].style.zIndex = '3'; 
+        
+        if (i === 2) ths[i].classList.add('sticky-divider');
+        
+        rows.forEach(row => {
+            const td = row.children[i];
+            if (td) {
+                td.classList.add('sticky-col');
+                td.style.position = 'sticky';
+                td.style.left = leftOffset + 'px';
+                td.style.zIndex = '1';
+                td.style.backgroundColor = 'var(--surface)';
+                
+                if (i === 2) td.classList.add('sticky-divider');
+            }
+        });
+        
+        leftOffset += ths[i].offsetWidth;
+    }
+}
+
+function renderTable() {
+    const thead = document.querySelector('#outputTable thead');
+    const tbody = document.querySelector('#outputTable tbody');
+    thead.innerHTML = ''; 
+    tbody.innerHTML = '';
+
+    const headers = getActiveHeaders();
+    
+    let trHead = document.createElement('tr');
+    headers.forEach(h => {
+        let th = document.createElement('th');
+        th.innerText = h;
+        th.onclick = () => handleSort(h);
+        
+        if (sortCol === h) {
+            th.classList.add(sortAsc ? 'sort-asc' : 'sort-desc');
+        }
+        
+        trHead.appendChild(th);
+    });
+    thead.appendChild(trHead);
+
+    globalData.forEach(row => {
+        let tr = document.createElement('tr');
+        headers.forEach(h => {
+            let td = document.createElement('td');
+            
+            if (h === "Prediction") {
+                let span = document.createElement('span');
+                span.innerText = row[h];
+                span.className = row[h] === "Candidate" ? "badge-candidate" : "badge-not";
+                td.appendChild(span);
+            } else {
+                td.innerText = row[h] !== undefined ? row[h] : "";
+            }
+            
+            tr.appendChild(td);
+        });
+        tbody.appendChild(tr);
+    });
+
+    applyStickyColumns();
+}
+
+function exportCSV() {
+    if (!globalData || globalData.length === 0) return;
+    
+    const headers = getActiveHeaders();
+    let csvContent = headers.join(",") + "\n";
+    
+    globalData.forEach(row => {
+        let rowArr = headers.map(h => {
+            let val = row[h] !== undefined ? String(row[h]) : "";
+            if (val.includes(',') || val.includes('"')) {
+                return `"${val.replace(/"/g, '""')}"`;
+            }
+            return val;
+        });
+        csvContent += rowArr.join(",") + "\n";
+    });
+
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement("a");
+    const url = URL.createObjectURL(blob);
+    
+    link.setAttribute("href", url);
+    link.setAttribute("download", "pulx_hunter_results.csv");
+    link.style.visibility = 'hidden';
+    
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+}
+</script>
+</body>
+</html>
